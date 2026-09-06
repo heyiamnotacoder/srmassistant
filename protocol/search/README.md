@@ -11,10 +11,11 @@ those items are transcribed from a record, not reconstructed from memory.
 | File | What it is |
 |---|---|
 | `strategy_<db>.txt` | The line-numbered strategy for one database, `N\|query` per line (see below) |
-| `<db>_counts.csv` | Hit count per strategy line — `line,query,results,note` — produced by the runner |
+| `<db>_counts.csv` | Hit count per strategy line — `database,date_run,line,query,results,note` — produced by the runner. `note` is the database's own per-line warning (e.g. a phrase that matched nothing) |
 | `search_log.md` | Per-database run record: platform/interface, date run, final yield, deduplication notes, who ran it |
-| `search_strategies.csv` | All strategies flattened to one machine-readable table |
-| `search_strategies.docx` | The strategies as a Word appendix — the format PROSPERO's "Link to search strategy" field and journal PRISMA-S supplements expect |
+| `search_strategies.csv` | All strategies flattened to one machine-readable table — `database,interface,date_run,line,query,results,line_note,strategy_note`. `line_note` is the database's per-line warning; `strategy_note` is the file's own `# note:` text. The two are never merged into one column |
+| `search_strategies.docx` | All strategies as one Word appendix, each line printed with the yield it returned — the format PROSPERO's "Link to search strategy" field and journal PRISMA-S supplements expect. This is the default deliverable |
+| `strategy_<db>.docx` | Optional: one database rendered on its own, for when a single appendix has to be sent separately. Same renderer, one input file |
 
 Scoping-search yields also land in `protocol/pico.json` under `scoping_search`; this folder holds the full
 strings and the per-line arithmetic behind those numbers.

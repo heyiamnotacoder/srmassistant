@@ -24,19 +24,25 @@ PROSPERO, skip this stage — record `protocol/registration.json` and go straigh
   composing from scratch. Track answered vs outstanding items with TodoWrite — an unanswered item is a
   future amendment, so none may be silently dropped.
 
-- **Phase P-C (scoping search)** — this session has literature tools; use them rather than asking the user
-  to run searches by hand:
-  - `mcp__claude_ai_PubMed__search_articles` for yield counts per concept block and per restriction. Report
+- **Phase P-C (scoping search)** — use whatever literature tools this session actually has rather than
+  asking the user to run searches by hand. The tools named below are the ones this project was developed
+  against; they are **not** guaranteed to be connected. Check what is available first, and fall back in
+  this order: a connected literature MCP server → `scripts/run_pubmed_strategy.py` (stdlib, needs only
+  network access and `--email`) → WebSearch → handing the user the search strings to run themselves. Say
+  which route you used, because it belongs in the search log.
+  - A PubMed search tool (e.g. `mcp__claude_ai_PubMed__search_articles`) for yield counts per concept block and per restriction. Report
     **counts and design mix**, not candidate study lists. Read `total_count`, not the returned records.
     **Its `date_from` / `date_to` parameters are silently ignored** (verified 2026-09-03: a query with
     `date_from: 2017` returned the same `total_count` and the same PMIDs as the unrestricted query). Put
     date limits in the query string instead — `AND 2017:2026[dp]` — which does filter correctly. Sanity-check
     any date-restricted yield against its unrestricted counterpart before reporting it.
-  - `mcp__claude_ai_Clinical_Trials__search_trials` for ongoing/unpublished trials worth noting.
+  - A trials-registry search tool (e.g. `mcp__claude_ai_Clinical_Trials__search_trials`) for ongoing/unpublished trials worth noting. If none is connected, search ClinicalTrials.gov and the WHO ICTRP by hand and record what you ran.
   - For the `Check for similar records already in PROSPERO` field, search the register itself. It is a JS
-    single-page app, so WebFetch returns an empty shell — drive it with Playwright per the user's
-    `playwright-web-check` skill (global install at `/opt/homebrew/lib/node_modules/playwright`; import the
-    CommonJS default export, navigate with `waitUntil: "domcontentloaded"` plus a wait, not `networkidle`).
+    single-page app, so WebFetch returns an empty shell — drive it with a real browser (Playwright, or
+    whatever browser automation this session has; if the user has a `playwright-web-check` skill, follow
+    it for the install location rather than assuming one). Navigate with `waitUntil: "domcontentloaded"`
+    plus a wait, not `networkidle`. If no browser automation is available, say so and ask the user to run
+    the PROSPERO search — do not report the field as checked.
     Records render at `https://www.crd.york.ac.uk/PROSPERO/view/<CRD-number>`.
     Two search gotchas: `/PROSPERO/search?q=<term>` does **not** run the search — it renders the empty form,
     so fill the first text input and press Enter. And PROSPERO treats bare multi-word input as a single

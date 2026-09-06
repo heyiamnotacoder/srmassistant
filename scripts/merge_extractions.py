@@ -19,6 +19,11 @@ from pathlib import Path
 
 CONFIDENCE_REVIEW_THRESHOLD = 0.70
 
+# "NR" is a claim the extractor makes: the paper does not report this field.
+# MISSING is the absence of any claim — the extractor never emitted the field.
+# Conflating the two turns a harness gap into a finding about the trial.
+MISSING = "MISSING"
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_PATH = PROJECT_ROOT / "schema" / "extraction_schema.json"
 EXTRACTIONS_DIR = PROJECT_ROOT / "extractions"
@@ -82,7 +87,12 @@ def load_extractions(field_names):
     return extractions, bad_files, warnings
 
 
-def cell(field_obj, key, default=""):
+def field_attr(field_obj, key, default=""):
+    """Read one attribute ('value', 'confidence', 'note') off a schema field entry.
+
+    Extraction JSON stores each field as an object; anything else (including an
+    absent field) yields the default rather than raising.
+    """
     if isinstance(field_obj, dict):
         return field_obj.get(key, default)
     return default
@@ -99,7 +109,8 @@ def write_extraction_sheet(extractions, field_names):
                 fields = row["fields"]
                 writer.writerow(
                     [ext.get("study_id", ""), row.get("row_id", ""), ext.get("paper_file", ext["_file"])]
-                    + [cell(fields.get(name), "value", "NR") for name in field_names]
+                    + [field_attr(fields.get(name), "value", MISSING) if name in fields else MISSING
+                       for name in field_names]
                 )
     return path
 
@@ -115,7 +126,7 @@ def write_confidence_report(extractions, field_names):
                 fields = row["fields"]
                 writer.writerow(
                     [ext.get("study_id", ""), row.get("row_id", ""), ext.get("overall_confidence", "")]
-                    + [cell(fields.get(name), "confidence", "") for name in field_names]
+                    + [field_attr(fields.get(name), "confidence", "") for name in field_names]
                 )
     return path
 
@@ -123,6 +134,7 @@ def write_confidence_report(extractions, field_names):
 def write_missing_data_report(extractions, field_names, warnings):
     path = OUTPUT_DIR / "missing_data_report.md"
     nr_counter = Counter()
+    missing_counter = Counter()
     low_confidence = []
 
     lines = ["# Missing Data & Confidence Report", ""]
@@ -146,11 +158,20 @@ def write_missing_data_report(extractions, field_names, warnings):
                     name
                     for row in ext["rows"]
                     for name in field_names
-                    if str(cell(row["fields"].get(name), "value", "NR")).upper() == "NR"
+                    if name in row["fields"]
+                    and str(field_attr(row["fields"].get(name), "value", "")).upper() == "NR"
                 }
             )
         lines.append(f"- **Not reported (NR)**: {', '.join(nr_fields) if nr_fields else 'none'}")
         nr_counter.update(nr_fields)
+
+        absent = sorted(
+            {name for row in ext["rows"] for name in field_names if name not in row["fields"]}
+        )
+        if absent:
+            lines.append(
+                f"- **MISSING (extractor emitted no value — re-run this paper)**: {', '.join(absent)}")
+        missing_counter.update(absent)
 
         flags = ext.get("flags") or []
         if flags:
@@ -161,9 +182,9 @@ def write_missing_data_report(extractions, field_names, warnings):
             for name in field_names:
                 obj = row["fields"].get(name)
                 parts = []
-                if cell(obj, "derived", False):
+                if field_attr(obj, "derived", False):
                     parts.append("derived")
-                note = cell(obj, "note", "")
+                note = field_attr(obj, "note", "")
                 if note:
                     parts.append(note)
                 if parts:
@@ -201,11 +222,23 @@ def write_missing_data_report(extractions, field_names, warnings):
         lines.append("- none")
     lines.append("")
 
-    lines.append("### Most frequently missing fields")
+    lines.append("### Most frequently not-reported fields (NR — the paper does not report them)")
     lines.append("")
     if nr_counter:
         for name, count in nr_counter.most_common(15):
             lines.append(f"- `{name}`: NR in {count}/{len(extractions)} papers")
+    else:
+        lines.append("- none")
+    lines.append("")
+
+    lines.append("### Fields the extractor never emitted (MISSING — re-run, do not report as NR)")
+    lines.append("")
+    if missing_counter:
+        lines.append("These are gaps in the extraction, not findings about the trials. "
+                     "Re-run the affected papers before synthesis.")
+        lines.append("")
+        for name, count in missing_counter.most_common(15):
+            lines.append(f"- `{name}`: absent from {count}/{len(extractions)} papers")
     else:
         lines.append("- none")
     lines.append("")

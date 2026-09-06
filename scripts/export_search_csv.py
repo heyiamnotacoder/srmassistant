@@ -4,10 +4,13 @@
 One row per search line across every database, so the strategy can be reviewed in a spreadsheet, pasted
 into a PRISMA-S appendix table, or diffed after an amendment.
 
-Columns: database, interface, line, query, results, note
+Columns: database, interface, date_run, line, query, results, line_note, strategy_note
 
-`results` is filled from `<db>_counts.csv` if one sits beside the strategy file (written by
-`scripts/run_pubmed_strategy.py`); otherwise it is left blank for whoever runs the search to complete.
+`results` and `line_note` are filled from `<db>_counts.csv` if one sits beside the strategy file (written
+by `scripts/run_pubmed_strategy.py`); otherwise they are left blank for whoever runs the search to
+complete. `line_note` carries the database's own per-line warning (e.g. a phrase that matched nothing);
+`strategy_note` carries the file-level `# note:` text and repeats on every row of that strategy, so the
+two kinds of note are never conflated.
 
 Usage:
     python3 scripts/export_search_csv.py --out protocol/search/search_strategies.csv \\
@@ -15,21 +18,14 @@ Usage:
 """
 import argparse
 import csv
-import pathlib
+import os
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).parent))
-from make_search_docx import parse  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from search_strategy import parse_all  # noqa: E402
 
-
-def counts_for(path):
-    """Load per-line results from a sibling <stem>_counts.csv, if present."""
-    stem = pathlib.Path(path).stem.replace("strategy_", "")
-    candidate = pathlib.Path(path).parent / f"{stem}_counts.csv"
-    if not candidate.exists():
-        return {}
-    with candidate.open(encoding="utf-8") as fh:
-        return {row["line"]: row["results"] for row in csv.DictReader(fh)}
+CSV_FIELDS = ["database", "interface", "date_run", "line", "query",
+              "results", "line_note", "strategy_note"]
 
 
 def main():
@@ -39,22 +35,24 @@ def main():
     args = ap.parse_args()
 
     rows = []
-    for path in args.strategies:
-        meta, notes, lines = parse(path)
-        results = counts_for(path)
-        database = meta.get("database", pathlib.Path(path).stem)
-        for num, query in lines:
+    for strategy in parse_all(args.strategies):
+        counts = strategy.counts()
+        strategy_note = "; ".join(strategy.notes)
+        for num, query in strategy.lines:
+            count = counts.get(num, {})
             rows.append({
-                "database": database,
-                "interface": meta.get("interface", ""),
+                "database": strategy.database,
+                "interface": strategy.interface,
+                "date_run": strategy.date_run,
                 "line": num,
                 "query": query,
-                "results": results.get(num, ""),
-                "note": "; ".join(notes) if num == lines[-1][0] else "",
+                "results": count.get("results", ""),
+                "line_note": count.get("note", ""),
+                "strategy_note": strategy_note,
             })
 
     with open(args.out, "w", newline="", encoding="utf-8") as fh:
-        writer = csv.DictWriter(fh, fieldnames=["database", "interface", "line", "query", "results", "note"])
+        writer = csv.DictWriter(fh, fieldnames=CSV_FIELDS)
         writer.writeheader()
         writer.writerows(rows)
     print(f"Wrote {args.out} — {len(rows)} search lines across {len(args.strategies)} databases")

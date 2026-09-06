@@ -139,15 +139,40 @@ screening exercise.
    ```
 
 2. **Run what you can reach.** For PubMed, run the numbered strategy with
-   `python3 scripts/run_pubmed_strategy.py protocol/search/strategy_pubmed.txt --csv protocol/search/pubmed_counts.csv`
+   `python3 scripts/run_pubmed_strategy.py protocol/search/strategy_pubmed.txt --csv protocol/search/pubmed_counts.csv --email <contact>`
    — it resolves `#N` on NCBI's history server and gives a hit count per line, which is what shows where a
-   block is doing the work. If the harness offers other literature search tools, run the population and
-   intervention blocks with those and report **result volumes**, not candidate study lists. If it has no
-   search access, hand the strings to the human to run and record the counts they report back.
+   block is doing the work. NCBI's usage policy requires a contact email on every request, so `--email`
+   (or `NCBI_EMAIL`) is mandatory; the script records the database and the date it ran alongside each
+   count, and writes rows as they arrive so a mid-strategy failure keeps what it already fetched. If the
+   harness offers other literature search tools, run the population and intervention blocks with those and
+   report **result volumes**, not candidate study lists. If it has no search access, hand the strings to
+   the human to run and record the counts they report back into `protocol/search/<db>_counts.csv`.
 
    Keep the strategy files, the per-line counts, and a `protocol/search/search_log.md` (database, platform,
    date run, final yield, who ran it) for every database — PROSPERO asks for a full strategy and PRISMA
    items 6–7 ask for all of it.
+
+   **Build the deliverables from those files rather than by hand** — the four facts PRISMA-S needs
+   (query, database, date run, yield) then come from one source instead of being retyped:
+
+   ```bash
+   # Cross-check strategy headers, per-line counts and search_log.md against each other.
+   python3 scripts/verify_search.py
+
+   # One flat CSV, one row per search line, for review and PRISMA-S appendix tables.
+   python3 scripts/export_search_csv.py --out protocol/search/search_strategies.csv \
+       protocol/search/strategy_*.txt
+
+   # The Word appendix PROSPERO's "Link to search strategy" field and journals expect.
+   python3 scripts/make_search_docx.py --out protocol/search/search_strategies.docx \
+       --title "Search strategies" protocol/search/strategy_*.txt
+   ```
+
+   `verify_search.py` exits nonzero when a strategy's `# final_results:` disagrees with its counts CSV,
+   when a run strategy has no `# date_run:`, or when `search_log.md` contradicts either — run it before
+   reporting any yield. A single strategy may also be rendered on its own as
+   `protocol/search/strategy_<db>.docx` when one database's appendix has to be sent separately; the
+   combined `search_strategies.docx` is the default and the one PROSPERO gets.
 3. **Report to the human as numbers and shapes:**
    - Approximate yield of the unrestricted question
    - How much each restriction changes it (design limit, date limit, language limit)

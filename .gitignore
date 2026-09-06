@@ -4,22 +4,30 @@ __pycache__/
 
 # Papers are copyrighted — never push them to GitHub
 papers/*.pdf
+# Per-review notes about which PDFs were retrieved (e.g. a pilot manifest)
+papers/*.json
 
-# Per-review working data (archive locally instead)
+# Per-review working data (archive locally instead).
+# Each block ignores the directory's contents but keeps its README/.gitkeep,
+# so the layout survives in a fresh clone.
 protocol/*
 !protocol/README.md
 !protocol/search/
-!protocol/search/README.md
+!protocol/amendments/
+
 protocol/search/*
 !protocol/search/README.md
+
 protocol/amendments/*
-!protocol/search/
-protocol/search/*
-!protocol/search/README.md
+!protocol/amendments/README.md
+
 schema/*.json
+
 extractions/*.json
+
 output/*
 !output/.gitkeep
+
 screening/*
 !screening/exports/
 screening/exports/*

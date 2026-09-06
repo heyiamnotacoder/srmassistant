@@ -9,7 +9,7 @@ This prompt is tool-agnostic: it works for an autonomous agent with file access 
 ## Inputs
 
 1. **One batch file** — `screening/batches/batch_NNN.json`: `{"batch_file": "...", "records": [{record_id, title, abstract, authors, year, journal, doi, pmid, pub_types}, ...]}`
-2. **The criteria** — `screening/criteria.json`: review title, PICO, `include_criteria` (all must plausibly hold), `exclude_criteria` (coded reasons, e.g. `E1_population`).
+2. **The criteria** — `screening/criteria.json`: review title, PICO, `include_criteria` (all must plausibly hold), `exclude_criteria` (coded reasons, e.g. `E1_design`).
 3. **A pass label** — `A` or `B`. You are one of two independent screeners; never look at, ask about, or try to match the other pass's decisions.
 4. **An output target** — `screening/decisions/<batch-stem>_<pass>.json`.
 
@@ -37,7 +37,7 @@ Every verdict carries a `confidence` (0.0–1.0, two decimals — how sure you a
     {
       "record_id": "R0001",
       "verdict": "exclude",
-      "reason_code": "E5_design",
+      "reason_code": "E1_design",
       "confidence": 0.95,
       "rationale": "abstract states 'we review the literature' — narrative review, not a primary study"
     },

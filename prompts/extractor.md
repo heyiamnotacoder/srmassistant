@@ -78,6 +78,9 @@ Rubric (both levels):
 
 - `rows`: one entry for one-row-per-study schemas; multiple entries (descriptive `row_id`s like `smith2023_arm2`, `smith2023_mortality_12mo`) when `row_format` is long per arm/outcome.
 - Every schema field must appear in `fields` for every row — use `"value": "NR"` rather than omitting.
+  Omitting a field is not the same as `NR` and is not a shortcut for it: `NR` asserts that you looked and
+  the paper does not report it, so the merge records an omitted field as `MISSING` and asks for the paper
+  to be re-run rather than letting it enter the evidence table as a finding about the trial.
 - `source` pins the location (table/page/section) so a human can verify quickly.
 - `trial_registration` may be null, but always look for it (duplicate-publication detection downstream).
 - Write ONLY this JSON to the output target — never touch a shared file; merging happens later.

@@ -34,17 +34,17 @@ When deriving criteria (branches 2 and 3 above), write `screening/criteria.json`
   "pico": {"population": "...", "intervention": "...", "comparator": "...", "outcomes": ["..."]},
   "include_criteria": ["adults ≥18 with condition Y", "randomized controlled trial", "..."],
   "exclude_criteria": [
-    {"code": "E1_population", "description": "wrong population (e.g., children, animal studies)"},
-    {"code": "E2_intervention", "description": "does not evaluate the protocol intervention"},
-    {"code": "E3_comparator", "description": "no eligible comparator"},
-    {"code": "E4_outcomes", "description": "reports none of the protocol outcomes"},
-    {"code": "E5_design", "description": "ineligible design (narrative review, editorial, case report, protocol-only)"},
+    {"code": "E1_design", "description": "ineligible design (narrative review, editorial, case report, protocol-only)"},
+    {"code": "E2_population", "description": "wrong population (e.g., children, animal studies)"},
+    {"code": "E3_intervention", "description": "does not evaluate the protocol intervention"},
+    {"code": "E4_comparator", "description": "no eligible comparator"},
+    {"code": "E5_outcomes", "description": "reports none of the protocol outcomes"},
     {"code": "E6_duplicate", "description": "duplicate publication of an already-included study"}
   ]
 }
 ```
 
-   Order `exclude_criteria` by how decisively they can be judged from an abstract (design and population first, outcomes last) — screeners assign the FIRST failing code, and these codes feed the PRISMA flow diagram.
+   Order `exclude_criteria` by how decisively they can be judged from an abstract — design and population first, outcomes last — because screeners assign the FIRST failing code and these codes feed the PRISMA flow diagram. The numbering above is that order and the codes are positional: renumbering them silently changes every PRISMA tally, so fix the order before screening starts and never after.
 
 **Present the criteria to the human and get explicit confirmation.** Never screen against unconfirmed criteria. (Skipped when Stage 0 already confirmed them — one confirmation is enough; asking twice invites second-guessing of settled decisions.)
 
@@ -83,13 +83,32 @@ python3 scripts/merge_screening.py
 
 Adjudication: passes agree → verdict stands (confidence = mean); passes disagree → `maybe` with a conflict flag (a disagreement between independent screeners is by definition a close call — a human decides). Outputs:
 
-- `screening/screening_results.csv` — full audit: both passes + final verdict per record.
-- `screening/screening_report.md` — PRISMA counts (identified, deduplicated, excluded by reason code, maybe, included), A/B agreement rate, and low-confidence excludes (< 0.80) for human spot-check.
+- `screening/screening_results.csv` — full audit: both passes, the AI verdict, the final verdict, and whether a human overrode it.
+- `screening/screening_report.md` — the registration (from `protocol/registration.json`, so the results carry their CRD number, or say plainly that the review is unregistered), PRISMA counts (identified, dropped at parse, deduplicated, excluded by reason code, maybe, included), A/B agreement rate, and low-confidence excludes (< 0.80) for human spot-check.
 - `screening/included_maybe.ris` — include + maybe records as a valid RIS file for import into Rayyan/EndNote/Zotero for full-text retrieval.
 
-If it exits nonzero it lists exactly which decision files are missing/malformed — re-run those batch-passes and merge again.
+It refuses to merge, listing what to fix, when: a decisions file is missing or malformed; a file's `pass`/`batch_file` does not match its filename (the check that catches one pass copied over the other, which would otherwise read as perfect agreement); an `exclude` carries no reason code; or a decision has no numeric confidence. None of these are guessed at — a missing value is a batch-pass to re-run.
 
 Report to the human: final counts, agreement rate, and the reminder that `maybe` records and low-confidence excludes need human eyes. Retrieved PDFs of the survivors go into `papers/` for the extraction workflow.
+
+## Phase S-E — Human adjudication (optional, and recorded)
+
+Every `maybe` is the review team's call, not the AI's. When the team decides them as a group rather than one by one, record that decision instead of editing the outputs — write `screening/human_adjudication.json`:
+
+```json
+{
+  "date": "2026-09-03",
+  "adjudicator": "who decided (name or role)",
+  "decision": "exclude_all_maybe",
+  "reason_code": "human_discard_maybe",
+  "rationale": "why, in the team's own words — this is quoted in the report and the methods section",
+  "record_ids": ["R0001", "R0003"]
+}
+```
+
+`decision` is `exclude_all_maybe` or `include_all_maybe`; `reason_code` is the PRISMA reason the flow diagram will show for them. `scripts/merge_screening.py` picks the file up automatically, applies it over the AI verdicts, and reports it as its own section — the A/B decision files are never touched, so the merge stays reproducible and deleting this file restores the raw AI verdicts.
+
+Adjudicating records one at a time instead is also fine: that is a normal full-text screening stage, and it belongs in the review team's reference manager, not here.
 
 ## Rules
 

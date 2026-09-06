@@ -36,7 +36,7 @@ The workflow logic lives in plain markdown under `prompts/` — so **any capable
 
 ## Requirements
 
-- Python 3 (standard library only — no packages) for the merge step.
+- Python 3.9+ (standard library only — no packages) for the search, parse and merge steps.
 - An LLM that can read PDFs (natively/visually is best — that also covers scanned PDFs without OCR software).
 
 ## Quickstart
@@ -114,7 +114,7 @@ Parallel extractors writing to one shared CSV corrupt each other. One JSON per p
 - Screening errs toward inclusion: ambiguous or abstract-less records become `maybe`, never `exclude`; every exclude carries a PRISMA reason code; screeners see title/abstract only (no full-text peeking, no web lookups).
 - AI screening is a screening aid — humans review the maybes, spot-check excludes, and report its use in the methods section.
 - Values are extracted **exactly as reported** — derived values (e.g., SD from SE) are flagged with the formula used.
-- `NR` (not reported) vs `NA` (not applicable) — never blank, never guessed.
+- `NR` (not reported) vs `NA` (not applicable) — never blank, never guessed. A field the extractor never emitted merges as `MISSING` and is reported as a gap to re-run, not as `NR`.
 - ITT data by default; tables trump text trump abstract when sources conflict.
 - Extraction sheet cells stay clean (no annotations) — notes and flags live in the missing-data report.
 

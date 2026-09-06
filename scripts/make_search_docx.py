@@ -15,12 +15,21 @@ Usage:
 
 Each input file may carry `# key: value` metadata lines before its numbered search lines; `database`,
 `interface`, `date_run`, `final_line`, `final_results` and repeated `note` keys are rendered as a header
-block above the strategy table.
+block above the strategy table. The file format is parsed by scripts/search_strategy.py.
+
+Per-line yields are read from the sibling `<db>_counts.csv` written by
+scripts/run_pubmed_strategy.py and rendered against each line, because PRISMA-S
+requires the appendix to report the hits each search line returned. Lines with no
+recorded count render as `-`, which is how an unrun database reads on the page.
 """
 import argparse
-import pathlib
+import os
+import sys
 import zipfile
 from xml.sax.saxutils import escape
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from search_strategy import parse_all  # noqa: E402
 
 NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
 
@@ -53,46 +62,46 @@ STYLES = f"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 
 def para(text, *, bold=False, size=22, mono=False, space_after=80, indent=0):
     font = "Consolas" if mono else "Calibri"
+    ind = f'<w:ind w:left="{indent}"/>' if indent else ""
     return (
         f'<w:p><w:pPr><w:spacing w:after="{space_after}"/>'
-        f'{f'<w:ind w:left="{indent}"/>' if indent else ""}</w:pPr>'
+        f'{ind}</w:pPr>'
         f'<w:r><w:rPr><w:rFonts w:ascii="{font}" w:hAnsi="{font}"/>'
         f'{"<w:b/>" if bold else ""}<w:sz w:val="{size}"/></w:rPr>'
         f'<w:t xml:space="preserve">{escape(text)}</w:t></w:r></w:p>'
     )
 
 
-def parse(path):
-    meta, notes, lines = {}, [], []
-    for raw in pathlib.Path(path).read_text(encoding="utf-8").splitlines():
-        raw = raw.rstrip()
-        if not raw.strip() or raw.lstrip().startswith("//"):
-            continue
-        if raw.lstrip().startswith("#") and "|" not in raw.split("#", 1)[1][:4]:
-            key, _, value = raw.lstrip("# ").partition(":")
-            key, value = key.strip().lower(), value.strip()
-            (notes.append(value) if key == "note" else meta.setdefault(key, value))
-            continue
-        num, _, query = raw.partition("|")
-        if num.strip().isdigit():
-            lines.append((num.strip(), query.strip()))
-    return meta, notes, lines
+def format_count(value):
+    """Render a yield for the appendix: thousands-separated, or '-' if not run."""
+    if value in (None, ""):
+        return "-"
+    try:
+        return f"{int(value):,}"
+    except (TypeError, ValueError):
+        return str(value)
 
 
-def render(paths, title):
+def render(strategies, title):
     body = [para(title, bold=True, size=32, space_after=200)]
-    for path in paths:
-        meta, notes, lines = parse(path)
-        body.append(para(meta.get("database", pathlib.Path(path).stem), bold=True, size=26, space_after=60))
+    for strategy in strategies:
+        counts = strategy.counts()
+        body.append(para(strategy.database, bold=True, size=26, space_after=60))
         for key, label in (("interface", "Interface"), ("date_run", "Date run"),
                            ("final_line", "Final line"), ("final_results", "Records retrieved")):
-            if key in meta:
-                body.append(para(f"{label}: {meta[key]}", size=20, space_after=20))
-        for note in notes:
+            if key in strategy.meta:
+                body.append(para(f"{label}: {strategy.meta[key]}", size=20, space_after=20))
+        for note in strategy.notes:
             body.append(para(f"Note: {note}", size=18, space_after=20, indent=200))
         body.append(para("", size=12, space_after=60))
-        for num, query in lines:
-            body.append(para(f"{num}.  {query}", mono=True, size=18, space_after=40, indent=280))
+        body.append(para("Line / Query / Results", bold=True, size=18, space_after=40, indent=280))
+        for num, query in strategy.lines:
+            count = counts.get(num, {})
+            body.append(para(f"{num}.  {query}", mono=True, size=18, space_after=10, indent=280))
+            line_note = count.get("note", "")
+            suffix = f"   [{line_note}]" if line_note else ""
+            body.append(para(f"Results: {format_count(count.get('results'))}{suffix}",
+                             size=16, space_after=40, indent=560))
         body.append(para("", space_after=280))
 
     doc = (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document {NS}><w:body>'
@@ -110,7 +119,7 @@ def main():
     ap.add_argument("--title", default="Search strategies", help="document title")
     args = ap.parse_args()
 
-    document = render(args.strategies, args.title)
+    document = render(parse_all(args.strategies), args.title)
     with zipfile.ZipFile(args.out, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("[Content_Types].xml", CONTENT_TYPES)
         z.writestr("_rels/.rels", ROOT_RELS)

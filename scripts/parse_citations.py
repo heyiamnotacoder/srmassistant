@@ -185,14 +185,16 @@ def main():
     if not export_files:
         sys.exit(f"ERROR: no .ris or .nbib files found in {EXPORTS_DIR}")
 
-    all_records, per_source = [], {}
+    all_records, per_source, untitled_per_source = [], {}, {}
     for path in export_files:
         raws = parse_ris(path) if path.suffix == ".ris" else parse_nbib(path)
         normalizer = normalize_ris if path.suffix == ".ris" else normalize_nbib
         recs = [normalizer(r, path.name) for r in raws]
-        recs = [r for r in recs if r["title"]]
+        # PRISMA counts what the database returned, so identify before dropping.
         per_source[path.name] = len(recs)
-        all_records.extend(recs)
+        titled = [r for r in recs if r["title"]]
+        untitled_per_source[path.name] = len(recs) - len(titled)
+        all_records.extend(titled)
 
     unique, merges = dedupe(all_records)
 
@@ -225,9 +227,13 @@ def main():
         writer.writerow(["dropped_title", "dropped_source", "kept_title", "matched_on"])
         writer.writerows(merges)
 
+    records_identified = sum(per_source.values())
+    untitled_dropped = sum(untitled_per_source.values())
     summary = {
         "identified_per_source": per_source,
-        "records_identified": len(all_records),
+        "records_identified": records_identified,
+        "untitled_per_source": untitled_per_source,
+        "untitled_dropped": untitled_dropped,
         "duplicates_removed": len(merges),
         "records_to_screen": len(unique),
         "batch_size": args.batch_size,
@@ -236,9 +242,12 @@ def main():
     with open(SCREENING_DIR / "parse_summary.json", "w") as f:
         json.dump(summary, f, indent=2)
 
-    print(f"Identified: {len(all_records)} records from {len(export_files)} file(s)")
+    print(f"Identified: {records_identified} records from {len(export_files)} file(s)")
     for src, n in per_source.items():
-        print(f"  - {src}: {n}")
+        extra = f" ({untitled_per_source[src]} dropped: no title)" if untitled_per_source[src] else ""
+        print(f"  - {src}: {n}{extra}")
+    if untitled_dropped:
+        print(f"Dropped for missing title: {untitled_dropped} (reported in PRISMA as excluded at parse)")
     print(f"Duplicates removed: {len(merges)} (see screening/dedup_log.csv)")
     print(f"To screen: {len(unique)} records in {batch_count} batch(es) of ≤{args.batch_size}")
 
