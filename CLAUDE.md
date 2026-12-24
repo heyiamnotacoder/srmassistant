@@ -1,6 +1,8 @@
 # SRM Assistant — Claude Code notes
 
-SRMA data extraction harness. See `AGENTS.md` for the layout and conventions, `README.md` for the human-facing overview. The canonical workflow logic is in `prompts/protocol-builder.md`, `prompts/screening-orchestrator.md`, `prompts/orchestrator.md` and the two worker prompts — treat those as the source of truth; the Claude files below are adapters.
+@AGENTS.md
+
+SRMA data extraction harness. The layout and conventions are in `AGENTS.md`, imported above; see `README.md` for the human-facing overview. The canonical workflow logic is in `prompts/protocol-builder.md`, `prompts/screening-orchestrator.md`, `prompts/orchestrator.md` and the two worker prompts — treat those as the source of truth; the Claude files below are adapters.
 
 - Run `/srma-protocol` for protocol development (Stage 0: research question → confirmed decisions → paste-ready PROSPERO draft), `/srma-screen` for title/abstract screening (dual-pass, one `srma-screener` subagent per batch-pass) and `/srma-extract` for data extraction (one `srma-data-extractor` subagent per PDF). Waves of ≤5 parallel agents.
 - Project-scoped agents live in `.claude/agents/` with `model: inherit` — they run on whatever model the session uses. Pin an explicit `model:` there to fix quality/cost independent of the session model.
